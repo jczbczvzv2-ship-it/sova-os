@@ -1,1 +1,8 @@
-{'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+I see you said "Chao." Could you clarify what you're referring to? It could mean:
+
+1. **"Chào"** - A Vietnamese greeting meaning "hello."
+2. **Chao** - A Chinese fermented tofu dish.
+3. **Chao (Sonic)** - A fictional creature from the Sonic the Hedgehog series.
+4. Something else?
+
+Let me know so I can assist! 😊
