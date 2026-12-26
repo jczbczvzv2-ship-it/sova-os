@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOVA OS | Control Centre</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #080e1c;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+header {
+  padding: 22px;
+  background: #101d30;
+  border-bottom: 1px solid #28405a;
+  font-size: 25px;
+  font-weight: bold;
+}
+
+header span {
+  color: #65d9ed;
+}
+
+.container {
+  max-width: 1100px;
+  margin: auto;
+  padding: 25px;
+}
+
+.card {
+  background: #142238;
+  border: 1px solid #29415d;
+  border-radius: 18px;
+  padding: 25px;
+  margin-bottom: 20px;
+}
+
+.login {
+  max-width: 430px;
+  margin: 70px auto;
+}
+
+input {
+  width: 100%;
+  padding: 14px;
+  margin: 10px 0;
+  background: #081426;
+  color: white;
+  border: 1px solid #48617a;
+  border-radius: 9px;
+}
+
+button, .button {
+  display: inline-block;
+  background: #65d9ed;
+  color: #071522;
+  padding: 12px 20px;
+  margin: 5px 5px 5px 0;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.secondary {
+  background: #30445f;
+  color: white;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 18px;
+}
+
+.grid .card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.grid .card p {
+  flex: 1;
+  color: #aebfd5;
+}
+
+.hidden {
+  display: none;
+}
+
+video {
+  width: 100%;
+  max-width: 640px;
+  background: black;
+  border-radius: 14px;
+}
+
+.status {
+  color: #8debd5;
+  margin-top: 15px;
+}
+
+h1 {
+  font-size: 36px;
+}
+
+p {
+  line-height: 1.6;
+}
+
+footer {
+  text-align: center;
+  padding: 30px;
+  color: #91a5c0;
+}
+</style>
+</head>
+
+<body>
+
+<header>SOVA <span>OS</span> 📱</header>
+
+<div class="container">
+
+  <!-- LOGIN -->
+
+  <section id="loginPanel" class="card login">
+
+    <h1>Welcome Back</h1>
+    <p>Sign in to your SOVA Phone control centre.</p>
+
+    <form id="loginForm">
+
+      <label>Email / User ID</label>
+      <input
+        id="email"
+        type="email"
+        placeholder="Supabase email"
+        required
+      >
+
+      <label>Password</label>
+      <input
+        id="password"
+        type="password"
+        placeholder="Supabase password"
+        required
+      >
+
+      <button type="submit">Login →</button>
+
+    </form>
+
+    <p id="loginStatus" class="status"></p>
+
+  </section>
+
+  <!-- DASHBOARD -->
+
+  <main id="dashboard" class="hidden">
+
+    <h1>Welcome to SOVA Phone 🚀</h1>
+
+    <p id="welcome"></p>
+
+    <button onclick="logout()" class="secondary">
+      Sign Out
+    </button>
+
+    <div class="grid">
+
+      <div class="card">
+        <h2>📱 View SOVA OS</h2>
+        <p>Explore the SOVA OS project.</p>
+
+        <a
+          class="button"
+          href="https://github.com/jczbczvzv2-ship-it/sova-os"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          View Project
+        </a>
+      </div>
+
+      <div class="card">
+        <h2>📷 SOVA Camera</h2>
+        <p>Activate your camera and capture images.</p>
+
+        <button onclick="openCamera()">
+          Open Camera
+        </button>
+      </div>
+
+      <div class="card">
+        <h2>🤖 Nexo AI</h2>
+        <p>More AI features coming soon.</p>
+        <button disabled>Coming Soon</button>
+      </div>
+
+      <div class="card">
+        <h2>💬 SOVA Messages</h2>
+        <p>Future messaging features.</p>
+        <button disabled>Coming Soon</button>
+      </div>
+
+      <div class="card">
+        <h2>🎵 Music & Media</h2>
+        <p>More entertainment features.</p>
+        <button disabled>Coming Soon</button>
+      </div>
+
+      <div class="card">
+        <h2>✨ Future Features</h2>
+        <p>Reserved for upcoming SOVA OS features.</p>
+        <button disabled>Coming Soon</button>
+      </div>
+
+    </div>
+
+    <!-- CAMERA -->
+
+    <section id="cameraPanel" class="card hidden">
+
+      <h2>📷 SOVA Camera</h2>
+
+      <video
+        id="video"
+        autoplay
+        muted
+        playsinline
+      ></video>
+
+      <canvas id="canvas" class="hidden"></canvas>
+
+      <br>
+
+      <button onclick="startCamera()">
+        Start Camera
+      </button>
+
+      <button onclick="stopCamera()" class="secondary">
+        Stop Camera
+      </button>
+
+      <button onclick="captureImage()">
+        Save Snapshot
+      </button>
+
+      <button onclick="closeCamera()" class="secondary">
+        Close
+      </button>
+
+      <p id="cameraStatus" class="status"></p>
+
+      <img id="snapshot" style="max-width:100%;border-radius:12px;">
+
+    </section>
+
+  </main>
+
+</div>
+
+<footer>
+  Your Phone. Your World. Your SOVA. 🚀
+</footer>
+
+<script>
+
+// SUPABASE CONFIGURATION
+
+const SUPABASE_URL =
+  "https://gzhqxzcewjhgxtgpfwtk.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_vjmFSpvqLUO-IH8r9Z_gvQ_c54_qqSF";
+
+let accessToken = "";
+let userId = "";
+let stream = null;
+
+// LOGIN
+
+document.getElementById("loginForm")
+.addEventListener("submit", async function(event) {
+
+  event.preventDefault();
+
+  const email =
+    document.getElementById("email").value;
+
+  const password =
+    document.getElementById("password").value;
+
+  document.getElementById("loginStatus").textContent =
+    "Signing in...";
+
+  try {
+
+    const response = await fetch(
+      SUPABASE_URL + "/auth/v1/token?grant_type=password",
+      {
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_KEY
+        },
+
+        body: JSON.stringify({
+          email: email,
+          password: password
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.msg ||
+        data.error_description ||
+        "Login failed"
+      );
+    }
+
+    accessToken = data.access_token;
+    userId = data.user.id;
+
+    document.getElementById("password").value = "";
+
+    document.getElementById("loginPanel")
+      .classList.add("hidden");
+
+    document.getElementById("dashboard")
+      .classList.remove("hidden");
+
+    document.getElementById("welcome").textContent =
+      "Signed in as " + email;
+
+  } catch (error) {
+
+    document.getElementById("loginStatus").textContent =
+      error.message;
+
+  }
+
+});
+
+// CAMERA
+
+function openCamera() {
+  document.getElementById("cameraPanel")
+    .classList.remove("hidden");
+}
+
+function closeCamera() {
+  stopCamera();
+
+  document.getElementById("cameraPanel")
+    .classList.add("hidden");
+}
+
+async function startCamera() {
+
+  try {
+
+    if (stream) return;
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: true,
+      audio: false
+    });
+
+    const video = document.getElementById("video");
+
+    video.srcObject = stream;
+
+    await video.play();
+
+    document.getElementById("cameraStatus").textContent =
+      "Camera running";
+
+  } catch (error) {
+
+    document.getElementById("cameraStatus").textContent =
+      "Camera error: " + error.message;
+
+  }
+
+}
+
+function stopCamera() {
+
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+    stream = null;
+  }
+
+  document.getElementById("video").srcObject = null;
+
+  document.getElementById("cameraStatus").textContent =
+    "Camera stopped";
+
+}
+
+// CAPTURE AND UPLOAD
+
+async function captureImage() {
+
+  if (!stream || !accessToken) {
+    alert("Start the camera and log in first.");
+    return;
+  }
+
+  const video = document.getElementById("video");
+  const canvas = document.getElementById("canvas");
+
+  if (!video.videoWidth) {
+    alert("Camera is not ready.");
+    return;
+  }
+
+  canvas.width = 320;
+  canvas.height = 240;
+
+  canvas.getContext("2d").drawImage(
+    video,
+    0,
+    0,
+    320,
+    240
+  );
+
+  const blob = await new Promise(resolve => {
+    canvas.toBlob(resolve, "image/jpeg", 0.7);
+  });
+
+  if (!blob) {
+    alert("Could not capture image.");
+    return;
+  }
+
+  document.getElementById("snapshot").src =
+    URL.createObjectURL(blob);
+
+  document.getElementById("cameraStatus").textContent =
+    "Uploading image...";
+
+  try {
+
+    const path = userId + "/camera.jpg";
+
+    const response = await fetch(
+      SUPABASE_URL +
+      "/storage/v1/object/camera-frames/" +
+      path,
+      {
+        method: "POST",
+
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": "Bearer " + accessToken,
+          "Content-Type": "image/jpeg",
+          "x-upsert": "true"
+        },
+
+        body: blob
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(await response.text());
+    }
+
+    document.getElementById("cameraStatus").textContent =
+      "Snapshot saved to Supabase! ✅";
+
+  } catch (error) {
+
+    document.getElementById("cameraStatus").textContent =
+      "Upload error: " + error.message;
+
+  }
+
+}
+
+// LOGOUT
+
+function logout() {
+
+  stopCamera();
+
+  accessToken = "";
+  userId = "";
+
+  document.getElementById("dashboard")
+    .classList.add("hidden");
+
+  document.getElementById("loginPanel")
+    .classList.remove("hidden");
+
+  document.getElementById("email").value = "";
+  document.getElementById("password").value = "";
+
+}
+
+window.addEventListener("pagehide", stopCamera);
+
+</script>
+
+</body>
+</html>
