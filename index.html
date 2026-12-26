@@ -72,6 +72,10 @@ button, .button {
   text-decoration: none;
 }
 
+button:hover, .button:hover {
+  opacity: 0.9;
+}
+
 button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -100,7 +104,7 @@ button:disabled {
 }
 
 .hidden {
-  display: none;
+  display: none !important;
 }
 
 video {
@@ -113,6 +117,7 @@ video {
 .status {
   color: #8debd5;
   margin-top: 15px;
+  overflow-wrap: anywhere;
 }
 
 h1 {
@@ -123,10 +128,31 @@ p {
   line-height: 1.6;
 }
 
+#snapshot {
+  max-width: 100%;
+  width: 320px;
+  border-radius: 12px;
+  margin-top: 10px;
+}
+
 footer {
   text-align: center;
   padding: 30px;
   color: #91a5c0;
+}
+
+@media (max-width: 500px) {
+  h1 {
+    font-size: 28px;
+  }
+
+  .container {
+    padding: 15px;
+  }
+
+  .card {
+    padding: 18px;
+  }
 }
 </style>
 </head>
@@ -146,19 +172,21 @@ footer {
 
     <form id="loginForm">
 
-      <label>Email / User ID</label>
+      <label for="email">Email / User ID</label>
       <input
         id="email"
         type="email"
         placeholder="Supabase email"
+        autocomplete="username"
         required
       >
 
-      <label>Password</label>
+      <label for="password">Password</label>
       <input
         id="password"
         type="password"
         placeholder="Supabase password"
+        autocomplete="current-password"
         required
       >
 
@@ -166,7 +194,7 @@ footer {
 
     </form>
 
-    <p id="loginStatus" class="status"></p>
+    <p id="loginStatus" class="status" role="status"></p>
 
   </section>
 
@@ -200,7 +228,7 @@ footer {
 
       <div class="card">
         <h2>📷 SOVA Camera</h2>
-        <p>Activate your camera and capture images.</p>
+        <p>Activate your camera and capture live images.</p>
 
         <button onclick="openCamera()">
           Open Camera
@@ -220,7 +248,7 @@ footer {
       </div>
 
       <div class="card">
-        <h2>🎵 Music & Media</h2>
+        <h2>🎵 Music &amp; Media</h2>
         <p>More entertainment features.</p>
         <button disabled>Coming Soon</button>
       </div>
@@ -233,11 +261,13 @@ footer {
 
     </div>
 
-    <!-- CAMERA -->
+    <!-- CAMERA PANEL -->
 
     <section id="cameraPanel" class="card hidden">
 
       <h2>📷 SOVA Camera</h2>
+
+      <p>Live preview and Supabase camera uploader.</p>
 
       <video
         id="video"
@@ -248,27 +278,47 @@ footer {
 
       <canvas id="canvas" class="hidden"></canvas>
 
-      <br>
+      <br><br>
 
       <button onclick="startCamera()">
-        Start Camera
+        📷 Start Camera
       </button>
 
       <button onclick="stopCamera()" class="secondary">
         Stop Camera
       </button>
 
+      <br><br>
+
+      <button onclick="sovaGoLive()">
+        🔴 Go Live
+      </button>
+
+      <button onclick="sovaEndLive()" class="secondary">
+        ⏹ Stop Live
+      </button>
+
+      <br><br>
+
       <button onclick="captureImage()">
-        Save Snapshot
+        📸 Save Snapshot
+      </button>
+
+      <button onclick="sovaCopyLiveURL()">
+        🔗 Copy Camera URL
       </button>
 
       <button onclick="closeCamera()" class="secondary">
         Close
       </button>
 
-      <p id="cameraStatus" class="status"></p>
+      <p id="cameraStatus" class="status" role="status">
+        Camera offline
+      </p>
 
-      <img id="snapshot" style="max-width:100%;border-radius:12px;">
+      <h3>Latest Snapshot</h3>
+
+      <img id="snapshot" alt="Latest camera snapshot">
 
     </section>
 
@@ -282,7 +332,9 @@ footer {
 
 <script>
 
+// ============================================
 // SUPABASE CONFIGURATION
+// ============================================
 
 const SUPABASE_URL =
   "https://gzhqxzcewjhgxtgpfwtk.supabase.co";
@@ -290,11 +342,49 @@ const SUPABASE_URL =
 const SUPABASE_KEY =
   "sb_publishable_vjmFSpvqLUO-IH8r9Z_gvQ_c54_qqSF";
 
-let accessToken = "";
-let userId = "";
-let stream = null;
+const CAMERA_BUCKET = "camera-frames";
 
+const SOVA_LIVE_INTERVAL = 1000;
+
+// ============================================
+// STATE
+// ============================================
+
+let accessToken = "";
+let refreshToken = "";
+let tokenExpiresAt = 0;
+let userId = "";
+
+let stream = null;
+let snapshotURL = "";
+
+let sovaLiveEnabled = false;
+let sovaLiveTimer = null;
+let sovaLiveBusy = false;
+
+let sessionRefreshPromise = null;
+
+// ============================================
+// STATUS HELPERS
+// ============================================
+
+function sovaLiveStatus(message) {
+  document.getElementById("cameraStatus").textContent =
+    message;
+}
+
+function loginStatus(message) {
+  document.getElementById("loginStatus").textContent =
+    message;
+}
+
+function cameraPath() {
+  return userId + "/camera.jpg";
+}
+
+// ============================================
 // LOGIN
+// ============================================
 
 document.getElementById("loginForm")
 .addEventListener("submit", async function(event) {
@@ -302,13 +392,12 @@ document.getElementById("loginForm")
   event.preventDefault();
 
   const email =
-    document.getElementById("email").value;
+    document.getElementById("email").value.trim();
 
   const password =
     document.getElementById("password").value;
 
-  document.getElementById("loginStatus").textContent =
-    "Signing in...";
+  loginStatus("Signing in...");
 
   try {
 
@@ -316,12 +405,10 @@ document.getElementById("loginForm")
       SUPABASE_URL + "/auth/v1/token?grant_type=password",
       {
         method: "POST",
-
         headers: {
           "Content-Type": "application/json",
           "apikey": SUPABASE_KEY
         },
-
         body: JSON.stringify({
           email: email,
           password: password
@@ -333,13 +420,19 @@ document.getElementById("loginForm")
 
     if (!response.ok) {
       throw new Error(
-        data.msg ||
         data.error_description ||
+        data.msg ||
+        data.message ||
         "Login failed"
       );
     }
 
     accessToken = data.access_token;
+    refreshToken = data.refresh_token;
+
+    tokenExpiresAt =
+      Date.now() + (data.expires_in || 3600) * 1000;
+
     userId = data.user.id;
 
     document.getElementById("password").value = "";
@@ -353,34 +446,111 @@ document.getElementById("loginForm")
     document.getElementById("welcome").textContent =
       "Signed in as " + email;
 
+    loginStatus("");
+
   } catch (error) {
 
-    document.getElementById("loginStatus").textContent =
-      error.message;
+    loginStatus("Login error: " + error.message);
 
   }
 
 });
 
-// CAMERA
+// ============================================
+// SESSION REFRESH
+// ============================================
+
+async function ensureSession() {
+
+  if (!accessToken || !refreshToken) {
+    throw new Error("Please log in again.");
+  }
+
+  if (Date.now() < tokenExpiresAt - 60000) {
+    return;
+  }
+
+  if (sessionRefreshPromise) {
+    return sessionRefreshPromise;
+  }
+
+  sessionRefreshPromise = (async function() {
+
+    const response = await fetch(
+      SUPABASE_URL +
+      "/auth/v1/token?grant_type=refresh_token",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_KEY
+        },
+        body: JSON.stringify({
+          refresh_token: refreshToken
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error_description ||
+        data.message ||
+        "Session expired. Please log in again."
+      );
+    }
+
+    accessToken = data.access_token;
+    refreshToken = data.refresh_token;
+
+    tokenExpiresAt =
+      Date.now() + (data.expires_in || 3600) * 1000;
+
+  })();
+
+  try {
+    await sessionRefreshPromise;
+  } finally {
+    sessionRefreshPromise = null;
+  }
+}
+
+// ============================================
+// CAMERA PANEL
+// ============================================
 
 function openCamera() {
+
   document.getElementById("cameraPanel")
     .classList.remove("hidden");
+
+  document.getElementById("cameraPanel")
+    .scrollIntoView({ behavior: "smooth" });
 }
 
 function closeCamera() {
+
   stopCamera();
 
   document.getElementById("cameraPanel")
     .classList.add("hidden");
 }
 
+// ============================================
+// START CAMERA
+// ============================================
+
 async function startCamera() {
 
-  try {
+  if (!accessToken) {
+    sovaLiveStatus("Please log in first.");
+    return;
+  }
 
-    if (stream) return;
+  if (stream) return;
+
+  try {
 
     stream = await navigator.mediaDevices.getUserMedia({
       video: true,
@@ -393,93 +563,114 @@ async function startCamera() {
 
     await video.play();
 
-    document.getElementById("cameraStatus").textContent =
-      "Camera running";
+    sovaLiveStatus("Camera running ✅");
 
   } catch (error) {
 
-    document.getElementById("cameraStatus").textContent =
-      "Camera error: " + error.message;
+    if (stream) {
+      stream.getTracks().forEach(function(track) {
+        track.stop();
+      });
+      stream = null;
+    }
 
+    sovaLiveStatus("Camera error: " + error.message);
   }
-
 }
+
+// ============================================
+// STOP CAMERA
+// ============================================
 
 function stopCamera() {
 
+  sovaEndLive();
+
   if (stream) {
-    stream.getTracks().forEach(track => track.stop());
+
+    stream.getTracks().forEach(function(track) {
+      track.stop();
+    });
+
     stream = null;
   }
 
   document.getElementById("video").srcObject = null;
 
-  document.getElementById("cameraStatus").textContent =
-    "Camera stopped";
-
+  sovaLiveStatus("Camera stopped");
 }
 
+// ============================================
 // CAPTURE AND UPLOAD
+// ============================================
 
 async function captureImage() {
 
   if (!stream || !accessToken) {
-    alert("Start the camera and log in first.");
-    return;
+    sovaLiveStatus("Start the camera and log in first.");
+    return false;
   }
 
-  const video = document.getElementById("video");
-  const canvas = document.getElementById("canvas");
-
-  if (!video.videoWidth) {
-    alert("Camera is not ready.");
-    return;
+  if (sovaLiveBusy) {
+    return false;
   }
 
-  canvas.width = 320;
-  canvas.height = 240;
-
-  canvas.getContext("2d").drawImage(
-    video,
-    0,
-    0,
-    320,
-    240
-  );
-
-  const blob = await new Promise(resolve => {
-    canvas.toBlob(resolve, "image/jpeg", 0.7);
-  });
-
-  if (!blob) {
-    alert("Could not capture image.");
-    return;
-  }
-
-  document.getElementById("snapshot").src =
-    URL.createObjectURL(blob);
-
-  document.getElementById("cameraStatus").textContent =
-    "Uploading image...";
+  sovaLiveBusy = true;
 
   try {
 
-    const path = userId + "/camera.jpg";
+    await ensureSession();
+
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+
+    if (!video.videoWidth || !video.videoHeight) {
+      throw new Error("Camera is not ready.");
+    }
+
+    canvas.width = 320;
+    canvas.height = 240;
+
+    canvas.getContext("2d").drawImage(
+      video,
+      0,
+      0,
+      320,
+      240
+    );
+
+    const blob = await new Promise(function(resolve) {
+      canvas.toBlob(resolve, "image/jpeg", 0.7);
+    });
+
+    if (!blob) {
+      throw new Error("Could not capture image.");
+    }
+
+    if (snapshotURL) {
+      URL.revokeObjectURL(snapshotURL);
+    }
+
+    snapshotURL = URL.createObjectURL(blob);
+
+    document.getElementById("snapshot").src =
+      snapshotURL;
+
+    sovaLiveStatus("Uploading image...");
 
     const response = await fetch(
       SUPABASE_URL +
-      "/storage/v1/object/camera-frames/" +
-      path,
+      "/storage/v1/object/" +
+      CAMERA_BUCKET + "/" +
+      cameraPath(),
       {
         method: "POST",
-
         headers: {
           "apikey": SUPABASE_KEY,
           "Authorization": "Bearer " + accessToken,
           "Content-Type": "image/jpeg",
           "x-upsert": "true"
         },
-
         body: blob
       }
     );
@@ -488,26 +679,198 @@ async function captureImage() {
       throw new Error(await response.text());
     }
 
-    document.getElementById("cameraStatus").textContent =
-      "Snapshot saved to Supabase! ✅";
+    sovaLiveStatus(
+      "✅ Frame uploaded at " +
+      new Date().toLocaleTimeString()
+    );
+
+    return true;
 
   } catch (error) {
 
-    document.getElementById("cameraStatus").textContent =
-      "Upload error: " + error.message;
+    sovaLiveStatus(
+      "Upload error: " + error.message
+    );
+
+    return false;
+
+  } finally {
+
+    sovaLiveBusy = false;
 
   }
-
 }
 
-// LOGOUT
+// ============================================
+// START LIVE CAMERA
+// ============================================
 
-function logout() {
+async function sovaGoLive() {
+
+  if (sovaLiveEnabled) return;
+
+  if (!accessToken || !userId) {
+    sovaLiveStatus("Please log in first.");
+    return;
+  }
+
+  if (!stream) {
+    await startCamera();
+  }
+
+  if (!stream) {
+    sovaLiveStatus("Camera could not start.");
+    return;
+  }
+
+  sovaLiveEnabled = true;
+
+  sovaLiveStatus("🔴 SOVA Camera LIVE");
+
+  sovaLiveUploadLoop();
+}
+
+// ============================================
+// AUTOMATIC UPLOAD LOOP
+// ============================================
+
+async function sovaLiveUploadLoop() {
+
+  if (!sovaLiveEnabled) return;
+
+  await captureImage();
+
+  if (!sovaLiveEnabled) return;
+
+  sovaLiveTimer = setTimeout(
+    sovaLiveUploadLoop,
+    SOVA_LIVE_INTERVAL
+  );
+}
+
+// ============================================
+// STOP LIVE CAMERA
+// ============================================
+
+function sovaEndLive() {
+
+  sovaLiveEnabled = false;
+
+  if (sovaLiveTimer !== null) {
+    clearTimeout(sovaLiveTimer);
+    sovaLiveTimer = null;
+  }
+
+  sovaLiveStatus("⏹ Live uploads stopped");
+}
+
+// ============================================
+// COPY SIGNED IMAGE URL
+// ============================================
+
+async function sovaCopyLiveURL() {
+
+  if (!accessToken || !userId) {
+    sovaLiveStatus("Please log in first.");
+    return;
+  }
+
+  try {
+
+    await ensureSession();
+
+    const response = await fetch(
+      SUPABASE_URL +
+      "/storage/v1/object/sign/" +
+      CAMERA_BUCKET + "/" +
+      cameraPath(),
+      {
+        method: "POST",
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": "Bearer " + accessToken,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          expiresIn: 3600
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.message ||
+        data.error ||
+        "Could not generate camera URL."
+      );
+    }
+
+    const signedPath =
+      data.signedURL || data.signedUrl;
+
+    if (!signedPath) {
+      throw new Error("No signed URL returned.");
+    }
+
+    const imageURL = new URL(
+      signedPath,
+      SUPABASE_URL
+    ).href;
+
+    try {
+
+      await navigator.clipboard.writeText(imageURL);
+
+      sovaLiveStatus(
+        "✅ Camera URL copied! Valid for 1 hour."
+      );
+
+    } catch (error) {
+
+      window.prompt(
+        "Copy your camera URL:",
+        imageURL
+      );
+
+      sovaLiveStatus("Camera URL generated.");
+    }
+
+  } catch (error) {
+
+    sovaLiveStatus(
+      "URL error: " + error.message
+    );
+
+  }
+}
+
+// ============================================
+// LOGOUT
+// ============================================
+
+async function logout() {
 
   stopCamera();
 
+  const oldToken = accessToken;
+
   accessToken = "";
+  refreshToken = "";
+  tokenExpiresAt = 0;
   userId = "";
+
+  if (snapshotURL) {
+    URL.revokeObjectURL(snapshotURL);
+    snapshotURL = "";
+  }
+
+  document.getElementById("snapshot")
+    .removeAttribute("src");
+
+  document.getElementById("cameraPanel")
+    .classList.add("hidden");
 
   document.getElementById("dashboard")
     .classList.add("hidden");
@@ -518,9 +881,36 @@ function logout() {
   document.getElementById("email").value = "";
   document.getElementById("password").value = "";
 
+  loginStatus("Signed out.");
+
+  if (oldToken) {
+
+    try {
+
+      await fetch(
+        SUPABASE_URL + "/auth/v1/logout",
+        {
+          method: "POST",
+          headers: {
+            "apikey": SUPABASE_KEY,
+            "Authorization": "Bearer " + oldToken
+          }
+        }
+      );
+
+    } catch (error) {
+      console.warn("Logout request failed:", error);
+    }
+  }
 }
 
-window.addEventListener("pagehide", stopCamera);
+// ============================================
+// PAGE EXIT
+// ============================================
+
+window.addEventListener("pagehide", function() {
+  stopCamera();
+});
 
 </script>
 
